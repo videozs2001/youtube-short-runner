@@ -1,0 +1,42 @@
+name: Create YouTube Short
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  create-short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          python3 -m pip install --user -U yt-dlp
+
+      - name: Download source
+        run: |
+          python3 -m pip show yt-dlp >/dev/null
+          yt-dlp -f "bv*[height<=720]+ba/best" --merge-output-format mp4 -o source.mp4 "https://www.youtube.com/watch?v=1x-KfhQOi1U"
+          yt-dlp --print "%(title)s" --print "%(duration)s" --print "%(description)s" -o - "https://www.youtube.com/watch?v=1x-KfhQOi1U" > source-info.txt
+
+      - name: Select and format 45-second clip
+        run: |
+          duration=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 source.mp4)
+          start=$(python3 -c "d=float('$duration'); print(max(0, min(d-45, d/2-22.5)))")
+          if python3 -c "exit(0 if float('$duration') >= 45 else 1)"; then length=45; else length=$(python3 -c "print(float('$duration'))"); fi
+          echo "duration=$duration start=$start length=$length" > clip-info.txt
+          ffmpeg -hide_banner -loglevel error -ss "$start" -i source.mp4 -t "$length" \
+            -filter_complex "[0:v]split=2[base][fg];[base]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=18[bg];[fg]scale=1080:1920:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,format=yuv420p[v]" \
+            -map "[v]" -map 0:a? -c:v libx264 -preset medium -crf 20 -c:a aac -b:a 160k -movflags +faststart youtube-short.mp4
+
+      - name: Upload Shorts clip
+        uses: actions/upload-artifact@v4
+        with:
+          name: youtube-short
+          path: |
+            youtube-short.mp4
+            clip-info.txt
+            source-info.txt
