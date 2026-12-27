@@ -7,45 +7,34 @@ on:
 jobs:
   create-short:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
 
     steps:
       - name: Install tools
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg jq
-          python3 -m pip install --user -U yt-dlp
 
       - name: Download source
         run: |
-          set -euxo pipefail
-          export PATH="$HOME/.local/bin:$PATH"
+          set -euo pipefail
           downloaded=false
-          for api in \
-            "https://pipedapi.adminforge.de" \
-            "https://pipedapi.reallyaweso.me" \
-            "https://pipedapi.leptons.xyz" \
-            "https://pipedapi.kavin.rocks"; do
-            if curl -fsSL --retry 2 --retry-delay 2 "$api/streams/1x-KfhQOi1U" -o streams.json; then
-              url=$(jq -r '.videoStreams[] | select(.mimeType|startswith("video/mp4")) | select(.quality=="720p" or .quality=="480p" or .quality=="360p") | .url' streams.json | head -n 1)
-              if [ -n "$url" ] && [ "$url" != "null" ] && curl -fL --retry 2 --retry-delay 2 "$url" -o source.mp4; then downloaded=true; break; fi
+          for api in 'https://api.cobalt.tools/api/json' 'https://cobalt-api.meowing.de/api/json'; do
+            if curl -fsSL --connect-timeout 8 --max-time 20 -H 'Accept: application/json' -H 'Content-Type: application/json' \
+              -d '{"url":"https://www.youtube.com/watch?v=1x-KfhQOi1U","downloadMode":"auto","youtubeVideoCodec":"h264"}' "$api" -o cobalt.json; then
+              url=$(jq -r '.url // empty' cobalt.json)
+              if [ -n "$url" ] && curl -fL --connect-timeout 10 --max-time 120 -o source.mp4 "$url"; then downloaded=true; break; fi
             fi
           done
           if [ "$downloaded" != true ]; then
-            for api in \
-              "https://inv.nadeko.net" \
-              "https://invidious.private.coffee" \
-              "https://yewtu.be" \
-              "https://inv.us.projectsegfau.lt"; do
-              if curl -fsSL --retry 2 --retry-delay 2 "$api/api/v1/videos/1x-KfhQOi1U" -o video.json; then
-                url=$(jq -r '.formatStreams[]? | select(.container=="mp4") | .url' video.json | head -n 1)
-                if [ -n "$url" ] && [ "$url" != "null" ] && curl -fL --retry 2 --retry-delay 2 "$url" -o source.mp4; then downloaded=true; break; fi
+            for api in 'https://pipedapi.adminforge.de' 'https://pipedapi.reallyaweso.me'; do
+              if curl -fsSL --connect-timeout 8 --max-time 15 "$api/streams/1x-KfhQOi1U" -o streams.json; then
+                url=$(jq -r '.videoStreams[] | select(.mimeType|startswith("video/mp4")) | select(.quality=="720p" or .quality=="480p") | .url' streams.json | head -n 1)
+                if [ -n "$url" ] && curl -fL --connect-timeout 10 --max-time 120 -o source.mp4 "$url"; then downloaded=true; break; fi
               fi
             done
           fi
-          if [ "$downloaded" != true ]; then
-            yt-dlp --extractor-args 'youtube:player_client=android,ios,web_embedded' --geo-bypass --no-check-certificate -f 'bv*[height<=720]+ba/best' --merge-output-format mp4 -o source.mp4 'https://www.youtube.com/watch?v=1x-KfhQOi1U'
-          fi
+          test "$downloaded" = true
 
       - name: Select and format 45-second clip
         run: |
