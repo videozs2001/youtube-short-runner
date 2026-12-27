@@ -20,11 +20,10 @@ jobs:
         run: |
           set -euxo pipefail
           export PATH="$HOME/.local/bin:$PATH"
-          args='--extractor-args "youtube:player_client=android,ios,web_embedded,tv_embedded" --geo-bypass --no-check-certificate'
-          yt-dlp $args -f "bv*[height<=720]+ba/best" --merge-output-format mp4 -o source.mp4 "https://www.youtube.com/watch?v=1x-KfhQOi1U" ||
-          yt-dlp $args -f "bv*[height<=720]+ba/best" --merge-output-format mp4 -o source.mp4 "https://www.youtube-nocookie.com/embed/1x-KfhQOi1U" ||
-          yt-dlp $args -f "bv*[height<=720]+ba/best" --merge-output-format mp4 -o source.mp4 "https://youtu.be/1x-KfhQOi1U"
-          yt-dlp $args --print "%(title)s" --print "%(duration)s" --print "%(description)s" -o - "https://www.youtube.com/watch?v=1x-KfhQOi1U" > source-info.txt || true
+          yt-dlp --extractor-args 'youtube:player_client=android,ios,web_embedded,tv_embedded' --geo-bypass --no-check-certificate -f 'bv*[height<=720]+ba/best' --merge-output-format mp4 -o source.mp4 'https://www.youtube.com/watch?v=1x-KfhQOi1U' || \
+          yt-dlp --extractor-args 'youtube:player_client=android,ios,web_embedded,tv_embedded' --geo-bypass --no-check-certificate -f 'bv*[height<=720]+ba/best' --merge-output-format mp4 -o source.mp4 'https://www.youtube-nocookie.com/embed/1x-KfhQOi1U' || \
+          yt-dlp --extractor-args 'youtube:player_client=android,ios,web_embedded,tv_embedded' --geo-bypass --no-check-certificate -f 'bv*[height<=720]+ba/best' --merge-output-format mp4 -o source.mp4 'https://youtu.be/1x-KfhQOi1U'
+          yt-dlp --extractor-args 'youtube:player_client=android,ios,web_embedded,tv_embedded' --print '%(title)s' --print '%(duration)s' --print '%(description)s' -o - 'https://www.youtube.com/watch?v=1x-KfhQOi1U' > source-info.txt || true
 
       - name: Select and format 45-second clip
         run: |
